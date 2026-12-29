@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>天氣預報網站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9f1f7; --panel:#ffffff; --panel2:#f4f9fc; --ink:#10233b; --muted:#5b7189;
+    --line:#d5e2ec; --accent:#e8890c; --rain:#2f7fd0; --good:#1e9e6a; --warn:#e8890c;
+    --hero1:#14507e; --hero2:#2b7cb8; --hero-ink:#ffffff; --hero-muted:#cfe6f5;
+    --shadow:0 10px 30px rgba(16,55,90,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#081423; --panel:#101f33; --panel2:#0c1a2c; --ink:#e8f1f9; --muted:#93a9bf;
+      --line:#21374f; --accent:#f5a83d; --rain:#5ea9e6;
+      --hero1:#0d3355; --hero2:#17507e; --hero-muted:#b9d6ec;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 40px}
+  button{font:inherit;cursor:pointer;color:inherit}
+  button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  /* top row */
+  .toprow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .dateline{font-size:15px;font-weight:700}
+  .dateline .sub{display:block;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:3px}
+  .unit{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .unit button{border:0;background:transparent;min-height:36px;min-width:52px;border-radius:999px;font-weight:700;color:var(--muted)}
+  .unit button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+
+  /* city tabs */
+  .cities{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .city{
+    border:1px solid var(--line);background:var(--panel);border-radius:14px;
+    padding:8px 14px;min-height:48px;display:flex;align-items:baseline;gap:8px;
+    font-weight:700;font-size:16px;box-shadow:var(--shadow);
+  }
+  .city .t{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;color:var(--muted);font-size:15px}
+  .city[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .city[aria-pressed="true"] .t{color:var(--accent)}
+
+  /* hero */
+  .hero{
+    position:relative;overflow:hidden;border-radius:24px;color:var(--hero-ink);
+    background:linear-gradient(150deg,var(--hero1),var(--hero2));
+    padding:26px 26px 22px;box-shadow:var(--shadow);
+  }
+  .hero .contours{position:absolute;inset:0;opacity:.16;pointer-events:none}
+  .hero-grid{position:relative;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start}
+  .hero .place{font-size:17px;font-weight:700;letter-spacing:.04em}
+  .hero .place span{color:var(--hero-muted);font-weight:400;font-size:13.5px;margin-left:8px}
+  .bigtemp{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;line-height:.95;
+    font-size:clamp(84px,18vw,148px);letter-spacing:-.02em;margin:6px 0 2px}
+  .bigtemp sup{font-size:.38em;font-weight:700;vertical-align:super}
+  .cond{font-size:22px;font-weight:900}
+  .tonight{color:var(--hero-muted);font-size:14.5px;margin-top:6px;line-height:1.6}
+  .scene{width:clamp(120px,26vw,210px);height:auto;margin-top:6px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;position:relative}
+  .chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+    border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:700;min-height:32px;display:inline-flex;align-items:center}
+  .stats{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;
+    background:rgba(255,255,255,.22);border-radius:16px;overflow:hidden;margin-top:20px}
+  .stat{background:rgba(9,38,64,.34);padding:12px 14px}
+  .stat .k{font-size:12px;color:var(--hero-muted);letter-spacing:.08em}
+  .stat .v{font-size:18px;font-weight:900;margin-top:3px;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:12.5px;font-weight:500;color:var(--hero-muted)}
+
+  /* forecast */
+  h2{font-size:19px;font-weight:900;margin:28px 2px 4px}
+  .h2sub{color:var(--muted);font-size:13px;margin:0 2px 12px}
+  .days{background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+  .day{border-top:1px solid var(--line)}
+  .day:first-child{border-top:0}
+  .day-btn{
+    width:100%;border:0;background:transparent;text-align:left;min-height:60px;
+    display:grid;grid-template-columns:86px 34px 1fr 64px 170px 22px;align-items:center;gap:10px;padding:10px 16px;
+  }
+  .day-btn:hover{background:var(--panel2)}
+  .d-when{font-weight:900;font-size:15px;line-height:1.35}
+  .d-when small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+  .d-when .badge{display:inline-block;background:var(--accent);color:#fff;border-radius:6px;
+    font-size:11px;font-weight:900;padding:1px 6px;margin-left:5px;vertical-align:1px}
+  .d-icon svg{width:30px;height:30px;display:block}
+  .d-cond{font-size:14.5px;font-weight:500}
+  .d-rain{color:var(--rain);font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .d-rain .bar{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden}
+  .d-rain .bar i{display:block;height:100%;background:var(--rain);border-radius:2px}
+  .d-range{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-weight:700}
+  .d-range .lo{color:var(--muted)}
+  .track{flex:1;height:6px;border-radius:3px;background:var(--line);position:relative;min-width:40px}
+  .track i{position:absolute;top:0;height:100%;border-radius:3px;
+    background:linear-gradient(90deg,#4aa3df,#f5a83d)}
+  .chev{color:var(--muted);transition:transform .2s;font-size:18px;text-align:center}
+  .day.open .chev{transform:rotate(180deg)}
+  .d-detail{display:none;padding:4px 16px 16px 136px}
+  .day.open .d-detail{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .half{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .half h3{margin:0 0 8px;font-size:14px;font-weight:900}
+  .half h3 span{color:var(--muted);font-weight:500}
+  .half dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+  .half dt{color:var(--muted)} .half dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+
+  footer{margin-top:26px;color:var(--muted);font-size:12.5px;line-height:1.8;padding:0 2px}
+  footer b{color:var(--ink)}
+
+  @media (max-width:720px){
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .day-btn{grid-template-columns:72px 30px 1fr 20px;grid-template-rows:auto auto;row-gap:6px}
+    .d-rain{grid-column:3}
+    .d-range{grid-column:1 / -1;order:5}
+    .chev{grid-row:1;grid-column:4}
+    .d-detail{padding-left:16px}
+    .day.open .d-detail{grid-template-columns:1fr}
+    .hero{padding:20px 18px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){.chev{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="toprow">
+    <div class="dateline">12 月 29 日（二）<span class="sub">臺灣六城市 · 未來 10 天預報（12/30–1/8）</span></div>
+    <div class="unit" role="group" aria-label="溫度單位">
+      <button id="uC" aria-pressed="true">°C</button>
+      <button id="uF" aria-pressed="false">°F</button>
+    </div>
+  </div>
+
+  <nav class="cities" id="cities" aria-label="選擇城市"></nav>
+
+  <section class="hero" aria-live="polite">
+    <svg class="contours" viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="#ffffff" stroke-width="1.4">
+        <path d="M-40 330 C 180 260, 340 380, 560 300 S 900 210, 1060 260"/>
+        <path d="M-40 370 C 200 300, 380 420, 600 340 S 920 250, 1060 300"/>
+        <path d="M-40 290 C 160 220, 320 340, 540 262 S 880 175, 1060 222"/>
+        <path d="M-40 120 C 220 60, 420 150, 640 92 S 920 30, 1060 70"/>
+        <path d="M-40 80 C 240 24, 440 112, 660 56 S 930 -4, 1060 34"/>
+      </g>
+    </svg>
+    <div class="hero-grid">
+      <div>
+        <div class="place" id="hPlace"></div>
+        <div class="bigtemp" id="hTemp"></div>
+        <div class="cond" id="hCond"></div>
+        <div class="tonight" id="hTonight"></div>
+      </div>
+      <div id="hScene"></div>
+    </div>
+    <div class="chips" id="hChips"></div>
+    <div class="stats" id="hStats"></div>
+  </section>
+
+  <h2 id="fcTitle">未來 10 天</h2>
+  <p class="h2sub">點任一天看白天／夜晚細節；溫度條顯示該日在這 10 天中的冷暖位置。</p>
+  <section class="days" id="days"></section>
+
+  <footer>
+    資料來源：<b>weather.com</b> 各城市預報，擷取於 <b>2026 年 12 月 29 日 16:38（臺北時間）</b>，為建立網站時的快照，之後不會自動更新；
+    出門前請再對照中央氣象署最新預報。提醒標籤依預報數值自動判斷（降雨機率、最低溫、風速、紫外線）。
+  </footer>
+</main>
+
+<script>
+var DATA = {"tainan": {"name": "臺南", "current": {"cond": "多雲", "temp": 20, "hum": 71, "windDir": "N", "wind": 24, "gust": 42, "pressure": 1018, "trend": "Falling", "aqi": 61, "aqiLevel": "Moderate", "sunrise": "6:38 AM", "sunset": "5:23 PM"}, "days": [{"mon": 12, "dnum": 29, "wd": "Tue", "night": {"cond": "入夜陣雨", "temp": 17, "rain": 40, "mm": 0.05, "hum": 84, "windDir": "N", "wind": 22}}, {"mon": 12, "dnum": 30, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 25, "rain": 10, "mm": 0, "hum": 76, "windDir": "N", "wind": 16, "uv": 6}, "night": {"cond": "晴朗", "temp": 16, "rain": 10, "mm": 0, "hum": 90, "windDir": "N", "wind": 12}}, {"mon": 12, "dnum": 31, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 26, "rain": 10, "mm": 0, "hum": 69, "windDir": "NNW", "wind": 17, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 79, "windDir": "N", "wind": 23}}, {"mon": 1, "dnum": 1, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 22, "rain": 10, "mm": 0, "hum": 60, "windDir": "N", "wind": 25, "uv": 6}, "night": {"cond": "多雲", "temp": 13, "rain": 10, "mm": 0, "hum": 70, "windDir": "N", "wind": 20}}, {"mon": 1, "dnum": 2, "wd": "Sat", "day": {"cond": "晴時多雲", "temp": 21, "rain": 0, "mm": 0, "hum": 61, "windDir": "N", "wind": 20, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 0, "mm": 0, "hum": 71, "windDir": "N", "wind": 20}}, {"mon": 1, "dnum": 3, "wd": "Sun", "day": {"cond": "晴朗", "temp": 21, "rain": 0, "mm": 0, "hum": 60, "windDir": "N", "wind": 15, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 13, "rain": 10, "mm": 0, "hum": 75, "windDir": "NNE", "wind": 15}}, {"mon": 1, "dnum": 4, "wd": "Mon", "day": {"cond": "晴天", "temp": 23, "rain": 10, "mm": 0, "hum": 62, "windDir": "N", "wind": 15, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 79, "windDir": "N", "wind": 15}}, {"mon": 1, "dnum": 5, "wd": "Tue", "day": {"cond": "晴時多雲", "temp": 23, "rain": 10, "mm": 0, "hum": 67, "windDir": "N", "wind": 22, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 14, "rain": 10, "mm": 0, "hum": 77, "windDir": "N", "wind": 22}}, {"mon": 1, "dnum": 6, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 21, "rain": 10, "mm": 0, "hum": 65, "windDir": "N", "wind": 25, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 73, "windDir": "N", "wind": 24}}, {"mon": 1, "dnum": 7, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 20, "rain": 0, "mm": 0, "hum": 64, "windDir": "N", "wind": 21, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 11, "rain": 0, "mm": 0, "hum": 74, "windDir": "N", "wind": 19}}, {"mon": 1, "dnum": 8, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 21, "rain": 0, "mm": 0, "hum": 63, "windDir": "N", "wind": 16, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 13, "rain": 0, "mm": 0, "hum": 75, "windDir": "NNE", "wind": 14}}], "url": null}, "taipei": {"name": "臺北", "current": {"cond": "陣雨", "temp": 18, "hum": 90, "windDir": "E", "wind": 14, "gust": 31, "pressure": 1021, "trend": "Rising", "aqi": 72, "aqiLevel": "Moderate", "sunrise": "6:37 AM", "sunset": "5:13 PM"}, "days": [{"mon": 12, "dnum": 29, "wd": "Tue", "night": {"cond": "陣雨", "temp": 17, "rain": 70, "mm": 5.77, "hum": 90, "windDir": "E", "wind": 15}}, {"mon": 12, "dnum": 30, "wd": "Wed", "day": {"cond": "午後陣雨", "temp": 24, "rain": 30, "mm": 0.4, "hum": 82, "windDir": "SW", "wind": 16, "uv": 4}, "night": {"cond": "多雲", "temp": 17, "rain": 20, "mm": 0, "hum": 89, "windDir": "SW", "wind": 12}}, {"mon": 12, "dnum": 31, "wd": "Thu", "day": {"cond": "上午多雲午後晴", "temp": 24, "rain": 10, "mm": 0, "hum": 75, "windDir": "W", "wind": 19, "uv": 4}, "night": {"cond": "陣雨", "temp": 13, "rain": 60, "mm": 3.9, "hum": 81, "windDir": "E", "wind": 18}}, {"mon": 1, "dnum": 1, "wd": "Fri", "day": {"cond": "上午陣雨", "temp": 14, "rain": 50, "mm": 1.4, "hum": 71, "windDir": "ENE", "wind": 20, "uv": 2}, "night": {"cond": "陰天", "temp": 12, "rain": 20, "mm": 0, "hum": 73, "windDir": "E", "wind": 17}}, {"mon": 1, "dnum": 2, "wd": "Sat", "day": {"cond": "陰天", "temp": 16, "rain": 20, "mm": 0, "hum": 69, "windDir": "E", "wind": 15, "uv": 2}, "night": {"cond": "陰天", "temp": 12, "rain": 20, "mm": 0, "hum": 72, "windDir": "E", "wind": 12}}, {"mon": 1, "dnum": 3, "wd": "Sun", "day": {"cond": "陰天", "temp": 16, "rain": 20, "mm": 0, "hum": 65, "windDir": "E", "wind": 17, "uv": 2}, "night": {"cond": "多雲", "temp": 13, "rain": 20, "mm": 0, "hum": 77, "windDir": "ESE", "wind": 13}}, {"mon": 1, "dnum": 4, "wd": "Mon", "day": {"cond": "晴時多雲", "temp": 21, "rain": 20, "mm": 0, "hum": 70, "windDir": "E", "wind": 14, "uv": 5}, "night": {"cond": "陣雨", "temp": 15, "rain": 50, "mm": 2.8, "hum": 83, "windDir": "E", "wind": 12}}, {"mon": 1, "dnum": 5, "wd": "Tue", "day": {"cond": "陣雨", "temp": 19, "rain": 50, "mm": 4.8, "hum": 75, "windDir": "ENE", "wind": 18, "uv": 2}, "night": {"cond": "陣雨", "temp": 13, "rain": 60, "mm": 5.6, "hum": 81, "windDir": "ENE", "wind": 17}}, {"mon": 1, "dnum": 6, "wd": "Wed", "day": {"cond": "陣雨", "temp": 16, "rain": 50, "mm": 4.8, "hum": 75, "windDir": "NE", "wind": 19, "uv": 2}, "night": {"cond": "陣雨", "temp": 12, "rain": 40, "mm": 4.0, "hum": 77, "windDir": "ENE", "wind": 17}}, {"mon": 1, "dnum": 7, "wd": "Thu", "day": {"cond": "上午陣雨", "temp": 15, "rain": 30, "mm": 1.4, "hum": 71, "windDir": "ENE", "wind": 18, "uv": 2}, "night": {"cond": "多雲", "temp": 12, "rain": 20, "mm": 0, "hum": 76, "windDir": "E", "wind": 15}}, {"mon": 1, "dnum": 8, "wd": "Fri", "day": {"cond": "陰天", "temp": 17, "rain": 20, "mm": 0, "hum": 67, "windDir": "E", "wind": 18, "uv": 3}, "night": {"cond": "陰天", "temp": 14, "rain": 20, "mm": 0, "hum": 76, "windDir": "ESE", "wind": 16}}], "url": null}, "taichung": {"name": "臺中", "current": {"cond": "陰天", "temp": 19, "hum": 88, "windDir": "N", "wind": 11, "gust": null, "pressure": 1020, "trend": "Falling", "aqi": 66, "aqiLevel": "Moderate", "sunrise": "6:39 AM", "sunset": "5:19 PM"}, "days": [{"mon": 12, "dnum": 29, "wd": "Tue", "night": {"cond": "入夜陣雨", "temp": 16, "rain": 30, "mm": 0.02, "hum": 97, "windDir": "N", "wind": 11}}, {"mon": 12, "dnum": 30, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 24, "rain": 10, "mm": 0, "hum": 85, "windDir": "NNW", "wind": 11, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 96, "windDir": "SSW", "wind": 5}}, {"mon": 12, "dnum": 31, "wd": "Thu", "day": {"cond": "晴朗", "temp": 26, "rain": 10, "mm": 0, "hum": 76, "windDir": "WSW", "wind": 9, "uv": 5}, "night": {"cond": "晴朗", "temp": 14, "rain": 10, "mm": 0, "hum": 85, "windDir": "N", "wind": 25}}, {"mon": 1, "dnum": 1, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 19, "rain": 0, "mm": 0, "hum": 67, "windDir": "N", "wind": 29, "uv": 5}, "night": {"cond": "多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 79, "windDir": "N", "wind": 17}}, {"mon": 1, "dnum": 2, "wd": "Sat", "day": {"cond": "晴時多雲", "temp": 19, "rain": 10, "mm": 0, "hum": 72, "windDir": "N", "wind": 18, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 81, "windDir": "N", "wind": 16}}, {"mon": 1, "dnum": 3, "wd": "Sun", "day": {"cond": "晴時多雲", "temp": 19, "rain": 10, "mm": 0, "hum": 70, "windDir": "N", "wind": 16, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 85, "windDir": "NNE", "wind": 12}}, {"mon": 1, "dnum": 4, "wd": "Mon", "day": {"cond": "晴天", "temp": 22, "rain": 10, "mm": 0, "hum": 71, "windDir": "N", "wind": 13, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 15, "rain": 10, "mm": 0, "hum": 88, "windDir": "N", "wind": 9}}, {"mon": 1, "dnum": 5, "wd": "Tue", "day": {"cond": "晴時多雲", "temp": 22, "rain": 10, "mm": 0, "hum": 76, "windDir": "N", "wind": 21, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 13, "rain": 10, "mm": 0, "hum": 86, "windDir": "N", "wind": 19}}, {"mon": 1, "dnum": 6, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 19, "rain": 10, "mm": 0, "hum": 73, "windDir": "N", "wind": 24, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 83, "windDir": "N", "wind": 20}}, {"mon": 1, "dnum": 7, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 18, "rain": 10, "mm": 0, "hum": 71, "windDir": "N", "wind": 21, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 11, "rain": 10, "mm": 0, "hum": 83, "windDir": "NNE", "wind": 16}}, {"mon": 1, "dnum": 8, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 20, "rain": 0, "mm": 0, "hum": 68, "windDir": "N", "wind": 16, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 82, "windDir": "NNE", "wind": 11}}], "url": null}, "kaohsiung": {"name": "高雄", "current": {"cond": "多雲", "temp": 22, "hum": 68, "windDir": "NNW", "wind": 19, "gust": 35, "pressure": 1018, "trend": "Falling", "aqi": 68, "aqiLevel": "Moderate", "sunrise": "6:37 AM", "sunset": "5:23 PM"}, "days": [{"mon": 12, "dnum": 29, "wd": "Tue", "night": {"cond": "晴時多雲", "temp": 19, "rain": 10, "mm": 0, "hum": 80, "windDir": "N", "wind": 20}}, {"mon": 12, "dnum": 30, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 26, "rain": 10, "mm": 0, "hum": 72, "windDir": "NNW", "wind": 19, "uv": 6}, "night": {"cond": "晴朗", "temp": 19, "rain": 10, "mm": 0, "hum": 84, "windDir": "NNW", "wind": 17}}, {"mon": 12, "dnum": 31, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 26, "rain": 10, "mm": 0, "hum": 66, "windDir": "NNW", "wind": 23, "uv": 6}, "night": {"cond": "晴朗", "temp": 18, "rain": 10, "mm": 0, "hum": 74, "windDir": "N", "wind": 18}}, {"mon": 1, "dnum": 1, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 23, "rain": 10, "mm": 0, "hum": 63, "windDir": "NNW", "wind": 19, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 69, "windDir": "N", "wind": 14}}, {"mon": 1, "dnum": 2, "wd": "Sat", "day": {"cond": "晴時多雲", "temp": 23, "rain": 0, "mm": 0, "hum": 62, "windDir": "NNW", "wind": 16, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 71, "windDir": "N", "wind": 16}}, {"mon": 1, "dnum": 3, "wd": "Sun", "day": {"cond": "晴朗", "temp": 22, "rain": 0, "mm": 0, "hum": 62, "windDir": "NNW", "wind": 14, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 0, "mm": 0, "hum": 71, "windDir": "N", "wind": 11}}, {"mon": 1, "dnum": 4, "wd": "Mon", "day": {"cond": "晴天", "temp": 23, "rain": 0, "mm": 0, "hum": 62, "windDir": "NNW", "wind": 15, "uv": 6}, "night": {"cond": "晴朗", "temp": 18, "rain": 10, "mm": 0, "hum": 73, "windDir": "N", "wind": 14}}, {"mon": 1, "dnum": 5, "wd": "Tue", "day": {"cond": "晴時多雲", "temp": 24, "rain": 10, "mm": 0, "hum": 65, "windDir": "NNW", "wind": 19, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 74, "windDir": "N", "wind": 19}}, {"mon": 1, "dnum": 6, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 23, "rain": 10, "mm": 0, "hum": 65, "windDir": "NNW", "wind": 22, "uv": 6}, "night": {"cond": "多雲", "temp": 15, "rain": 10, "mm": 0, "hum": 72, "windDir": "N", "wind": 21}}, {"mon": 1, "dnum": 7, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 21, "rain": 0, "mm": 0, "hum": 64, "windDir": "NNW", "wind": 17, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 15, "rain": 10, "mm": 0, "hum": 71, "windDir": "N", "wind": 17}}, {"mon": 1, "dnum": 8, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 22, "rain": 0, "mm": 0, "hum": 62, "windDir": "NNW", "wind": 14, "uv": 6}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 0, "mm": 0, "hum": 71, "windDir": "N", "wind": 11}}], "url": null}, "hsinchu": {"name": "新竹", "current": {"cond": "下雨", "temp": 18, "hum": 99, "windDir": "NNE", "wind": 14, "gust": 27, "pressure": 1021, "trend": "Steady", "aqi": 69, "aqiLevel": "Moderate", "sunrise": "6:39 AM", "sunset": "5:16 PM"}, "days": [{"mon": 12, "dnum": 29, "wd": "Tue", "night": {"cond": "入夜陣雨", "temp": 17, "rain": 60, "mm": 0.38, "hum": 96, "windDir": "ENE", "wind": 16}}, {"mon": 12, "dnum": 30, "wd": "Wed", "day": {"cond": "陰天", "temp": 23, "rain": 20, "mm": 0, "hum": 90, "windDir": "N", "wind": 16, "uv": 2}, "night": {"cond": "陰天", "temp": 17, "rain": 10, "mm": 0, "hum": 94, "windDir": "SSW", "wind": 6}}, {"mon": 12, "dnum": 31, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 23, "rain": 10, "mm": 0, "hum": 81, "windDir": "W", "wind": 17, "uv": 5}, "night": {"cond": "多雲", "temp": 14, "rain": 20, "mm": 0, "hum": 86, "windDir": "NE", "wind": 32}}, {"mon": 1, "dnum": 1, "wd": "Fri", "day": {"cond": "陰天強風", "temp": 16, "rain": 10, "mm": 0, "hum": 73, "windDir": "NE", "wind": 37, "uv": 3}, "night": {"cond": "多雲", "temp": 12, "rain": 20, "mm": 0, "hum": 76, "windDir": "NE", "wind": 32}}, {"mon": 1, "dnum": 2, "wd": "Sat", "day": {"cond": "多雲", "temp": 17, "rain": 10, "mm": 0, "hum": 71, "windDir": "NE", "wind": 25, "uv": 4}, "night": {"cond": "多雲", "temp": 12, "rain": 20, "mm": 0, "hum": 75, "windDir": "NE", "wind": 23}}, {"mon": 1, "dnum": 3, "wd": "Sun", "day": {"cond": "多雲", "temp": 17, "rain": 20, "mm": 0, "hum": 69, "windDir": "NE", "wind": 26, "uv": 4}, "night": {"cond": "晴時多雲", "temp": 13, "rain": 20, "mm": 0, "hum": 80, "windDir": "NE", "wind": 19}}, {"mon": 1, "dnum": 4, "wd": "Mon", "day": {"cond": "晴時多雲", "temp": 22, "rain": 10, "mm": 0, "hum": 72, "windDir": "NNE", "wind": 18, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 16, "rain": 20, "mm": 0, "hum": 85, "windDir": "NE", "wind": 19}}, {"mon": 1, "dnum": 5, "wd": "Tue", "day": {"cond": "陰天", "temp": 20, "rain": 20, "mm": 0, "hum": 78, "windDir": "NE", "wind": 29, "uv": 3}, "night": {"cond": "陣雨", "temp": 14, "rain": 30, "mm": 2.2, "hum": 83, "windDir": "NE", "wind": 28}}, {"mon": 1, "dnum": 6, "wd": "Wed", "day": {"cond": "陰天", "temp": 16, "rain": 20, "mm": 0, "hum": 78, "windDir": "NE", "wind": 30, "uv": 3}, "night": {"cond": "多雲", "temp": 12, "rain": 20, "mm": 0, "hum": 79, "windDir": "NE", "wind": 29}}, {"mon": 1, "dnum": 7, "wd": "Thu", "day": {"cond": "多雲", "temp": 16, "rain": 10, "mm": 0, "hum": 72, "windDir": "NE", "wind": 30, "uv": 3}, "night": {"cond": "晴時多雲", "temp": 12, "rain": 10, "mm": 0, "hum": 78, "windDir": "NE", "wind": 27}}, {"mon": 1, "dnum": 8, "wd": "Fri", "day": {"cond": "晴時多雲", "temp": 18, "rain": 10, "mm": 0, "hum": 69, "windDir": "NE", "wind": 25, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 14, "rain": 0, "mm": 0, "hum": 78, "windDir": "ENE", "wind": 21}}], "url": null}, "hualien": {"name": "花蓮", "current": {"cond": "陰天", "temp": 21, "hum": 93, "windDir": "N", "wind": 5, "gust": null, "pressure": 1020, "trend": "Falling", "aqi": 31, "aqiLevel": "Good", "sunrise": "6:35 AM", "sunset": "5:15 PM"}, "days": [{"mon": 12, "dnum": 29, "wd": "Tue", "night": {"cond": "入夜陣雨", "temp": 20, "rain": 40, "mm": 0.2, "hum": 91, "windDir": "NNW", "wind": 5}}, {"mon": 12, "dnum": 30, "wd": "Wed", "day": {"cond": "晴時多雲", "temp": 26, "rain": 10, "mm": 0, "hum": 81, "windDir": "NE", "wind": 6, "uv": 5}, "night": {"cond": "晴時多雲", "temp": 19, "rain": 20, "mm": 0, "hum": 84, "windDir": "NW", "wind": 5}}, {"mon": 12, "dnum": 31, "wd": "Thu", "day": {"cond": "晴時多雲", "temp": 25, "rain": 20, "mm": 0, "hum": 81, "windDir": "NE", "wind": 8, "uv": 4}, "night": {"cond": "陣雨", "temp": 17, "rain": 40, "mm": 4.44, "hum": 88, "windDir": "NNE", "wind": 18}}, {"mon": 1, "dnum": 1, "wd": "Fri", "day": {"cond": "陰天", "temp": 18, "rain": 20, "mm": 0, "hum": 82, "windDir": "NNE", "wind": 19, "uv": 2}, "night": {"cond": "深夜陣雨", "temp": 14, "rain": 30, "mm": 0.4, "hum": 86, "windDir": "NNE", "wind": 11}}, {"mon": 1, "dnum": 2, "wd": "Sat", "day": {"cond": "午後陣雨", "temp": 18, "rain": 30, "mm": 1.0, "hum": 82, "windDir": "NNE", "wind": 12, "uv": 4}, "night": {"cond": "陣雨", "temp": 14, "rain": 40, "mm": 2.85, "hum": 86, "windDir": "NNE", "wind": 11}}, {"mon": 1, "dnum": 3, "wd": "Sun", "day": {"cond": "陣雨", "temp": 17, "rain": 40, "mm": 2.7, "hum": 81, "windDir": "NNE", "wind": 12, "uv": 2}, "night": {"cond": "入夜陣雨", "temp": 15, "rain": 40, "mm": 0.84, "hum": 85, "windDir": "N", "wind": 8}}, {"mon": 1, "dnum": 4, "wd": "Mon", "day": {"cond": "午後陣雨", "temp": 21, "rain": 30, "mm": 0.65, "hum": 78, "windDir": "NE", "wind": 7, "uv": 5}, "night": {"cond": "陣雨", "temp": 17, "rain": 50, "mm": 4.73, "hum": 84, "windDir": "NNW", "wind": 8}}, {"mon": 1, "dnum": 5, "wd": "Tue", "day": {"cond": "陣雨", "temp": 21, "rain": 50, "mm": 5.24, "hum": 81, "windDir": "NNE", "wind": 14, "uv": 4}, "night": {"cond": "陣雨", "temp": 16, "rain": 50, "mm": 4.64, "hum": 85, "windDir": "N", "wind": 14}}, {"mon": 1, "dnum": 6, "wd": "Wed", "day": {"cond": "陣雨", "temp": 19, "rain": 50, "mm": 4.3, "hum": 80, "windDir": "NNE", "wind": 17, "uv": 2}, "night": {"cond": "陣雨", "temp": 14, "rain": 50, "mm": 4.8, "hum": 87, "windDir": "NNE", "wind": 15}}, {"mon": 1, "dnum": 7, "wd": "Thu", "day": {"cond": "陣雨", "temp": 17, "rain": 50, "mm": 4.08, "hum": 82, "windDir": "NNE", "wind": 16, "uv": 2}, "night": {"cond": "陣雨", "temp": 14, "rain": 50, "mm": 3.3, "hum": 87, "windDir": "NNE", "wind": 14}}, {"mon": 1, "dnum": 8, "wd": "Fri", "day": {"cond": "陣雨", "temp": 17, "rain": 40, "mm": 2.97, "hum": 81, "windDir": "NE", "wind": 11, "uv": 4}, "night": {"cond": "陣雨", "temp": 14, "rain": 40, "mm": 2.58, "hum": 87, "windDir": "N", "wind": 7}}], "url": null}};
+var ORDER = ["tainan","taipei","taichung","kaohsiung","hsinchu","hualien"];
+var WD = {Mon:"一",Tue:"二",Wed:"三",Thu:"四",Fri:"五",Sat:"六",Sun:"日"};
+var DIR = {N:"北",NNE:"北北東",NE:"東北",ENE:"東北東",E:"東",ESE:"東南東",SE:"東南",SSE:"南南東",
+           S:"南",SSW:"南南西",SW:"西南",WSW:"西南西",W:"西",WNW:"西北西",NW:"西北",NNW:"北北西"};
+var TREND = {Falling:"下降中",Rising:"上升中",Steady:"穩定"};
+var AQI = {Good:"良好",Moderate:"普通"};
+var state = {city:"tainan", unit:"C", open:-1};
+
+function T(c){ return state.unit==="C" ? Math.round(c) : Math.round(c*9/5+32); }
+function deg(c){ return T(c)+"°"; }
+function time12(s){
+  if(!s) return "—";
+  var m=s.match(/(\d+):(\d+) (AM|PM)/); if(!m) return s;
+  var h=+m[1]; if(m[3]==="PM"&&h<12)h+=12; if(m[3]==="AM"&&h===12)h=0;
+  return (h<10?"0":"")+h+":"+m[2];
+}
+function kind(cond){
+  if(cond.indexOf("雨")>=0) return "rain";
+  if(cond.indexOf("晴時多雲")>=0||cond.indexOf("午後晴")>=0) return "partly";
+  if(cond.indexOf("晴")>=0) return "sun";
+  if(cond.indexOf("風")>=0) return "wind";
+  return "cloud";
+}
+function icon(cond, big){
+  var k=kind(cond), s=big?210:30;
+  var sun='<circle cx="38" cy="34" r="15" fill="#ffc94d"/><g stroke="#ffc94d" stroke-width="5" stroke-linecap="round">'
+    +'<line x1="38" y1="6" x2="38" y2="13"/><line x1="12" y1="34" x2="19" y2="34"/><line x1="19" y1="15" x2="24" y2="20"/>'
+    +'<line x1="57" y1="15" x2="52" y2="20"/><line x1="64" y1="34" x2="57" y2="34"/></g>';
+  var cloud=function(x,y,fill){return '<path d="M'+(x+18)+' '+(y+34)+' a13 13 0 0 1-2-25.8 A17 17 0 0 1 '+(x+48)+' '+(y+12)
+    +' a12 12 0 0 1 6 22 z" fill="'+fill+'"/>';};
+  var body="";
+  if(k==="sun") body='<circle cx="50" cy="50" r="20" fill="#ffc94d"/><g stroke="#ffc94d" stroke-width="6" stroke-linecap="round">'
+    +'<line x1="50" y1="10" x2="50" y2="20"/><line x1="50" y1="80" x2="50" y2="90"/><line x1="10" y1="50" x2="20" y2="50"/>'
+    +'<line x1="80" y1="50" x2="90" y2="50"/><line x1="22" y1="22" x2="29" y2="29"/><line x1="71" y1="71" x2="78" y2="78"/>'
+    +'<line x1="78" y1="22" x2="71" y2="29"/><line x1="29" y1="71" x2="22" y2="78"/></g>';
+  else if(k==="partly") body=sun+cloud(28,42,big?"#ffffff":"#b9cddd");
+  else if(k==="rain") body=cloud(22,16,big?"#e8f2fa":"#9fb8cc")
+    +'<g stroke="#5ea9e6" stroke-width="6" stroke-linecap="round"><line x1="34" y1="66" x2="29" y2="80"/>'
+    +'<line x1="52" y1="66" x2="47" y2="80"/><line x1="70" y1="66" x2="65" y2="80"/></g>';
+  else if(k==="wind") body=cloud(22,10,big?"#e8f2fa":"#9fb8cc")
+    +'<g stroke="#cfe6f5" stroke-width="6" stroke-linecap="round" fill="none"><path d="M14 66 H58 a9 9 0 1 0-9-9"/>'
+    +'<path d="M22 82 H72 a9 9 0 1 1-9 9"/></g>';
+  else body=cloud(22,26,big?"#e8f2fa":"#9fb8cc")+cloud(34,40,big?"#ffffff":"#c3d5e4");
+  return '<svg '+(big?'class="scene" ':'')+'viewBox="0 0 100 100" width="'+s+'" height="'+s+'" aria-hidden="true">'+body+'</svg>';
+}
+function advice(day){
+  var out=[], d=day.day, n=day.night;
+  if(Math.max(d.rain,n.rain)>=40) out.push("降雨機率偏高，記得帶傘");
+  else if(Math.max(d.rain,n.rain)>=20) out.push("可能有雨，折傘備著");
+  if(n.temp<=13) out.push("夜裡偏冷，外套穿厚一點");
+  else if(n.temp<=16) out.push("早晚涼，帶件外套");
+  if(Math.max(d.wind,n.wind)>=25) out.push("風勢強勁，騎車注意側風");
+  if(d.uv>=6) out.push("紫外線強，記得防曬");
+  if(!out.length) out.push("天氣穩定，適合出門走走");
+  return out;
+}
+function renderCities(){
+  document.getElementById("cities").innerHTML = ORDER.map(function(k){
+    var c=DATA[k];
+    return '<button class="city" data-city="'+k+'" aria-pressed="'+(state.city===k)+'">'
+      +c.name+'<span class="t">'+deg(c.current.temp)+'</span></button>';
+  }).join("");
+}
+function renderHero(){
+  var c=DATA[state.city], cur=c.current, tonight=c.days[0].night, tomorrow=c.days[1];
+  document.getElementById("hPlace").innerHTML=c.name+"市<span>目前天氣</span>";
+  document.getElementById("hTemp").innerHTML=T(cur.temp)+"<sup>°"+state.unit+"</sup>";
+  document.getElementById("hCond").textContent=cur.cond;
+  document.getElementById("hTonight").innerHTML=
+    "今晚 "+tonight.cond+"，最低 "+deg(tonight.temp)+"，降雨機率 "+tonight.rain+"%<br>"
+    +"明天 "+tomorrow.day.cond+"，"+deg(tomorrow.night.temp)+" – "+deg(tomorrow.day.temp)
+    +"，降雨機率 "+tomorrow.day.rain+"%";
+  document.getElementById("hScene").innerHTML=icon(cur.cond,true);
+  document.getElementById("hChips").innerHTML=advice(tomorrow).map(function(a){
+    return '<span class="chip">明天 · '+a+'</span>';}).join("");
+  var stats=[
+    ["濕度",cur.hum+"<small> %</small>"],
+    ["風",DIR[cur.windDir]+"風 "+cur.wind+"<small> km/h"+(cur.gust?" · 陣風 "+cur.gust:"")+"</small>"],
+    ["氣壓",cur.pressure+"<small> hPa "+(TREND[cur.trend]||"")+"</small>"],
+    ["空氣品質 AQI",cur.aqi+"<small> "+(AQI[cur.aqiLevel]||cur.aqiLevel)+"</small>"],
+    ["日出",time12(cur.sunrise)],
+    ["日落",time12(cur.sunset)]
+  ];
+  document.getElementById("hStats").innerHTML=stats.map(function(s){
+    return '<div class="stat"><div class="k">'+s[0]+'</div><div class="v">'+s[1]+'</div></div>';}).join("");
+}
+function half(title,rec,isDay){
+  return '<div class="half"><h3>'+title+' <span>'+rec.cond+'</span></h3><dl>'
+    +'<dt>'+(isDay?"最高溫":"最低溫")+'</dt><dd>'+deg(rec.temp)+'</dd>'
+    +'<dt>降雨機率</dt><dd>'+rec.rain+'%'+(rec.mm>0?" · 約 "+rec.mm+" mm":"")+'</dd>'
+    +'<dt>濕度</dt><dd>'+rec.hum+'%</dd>'
+    +'<dt>風</dt><dd>'+DIR[rec.windDir]+'風 '+rec.wind+' km/h</dd>'
+    +(isDay&&rec.uv!=null?'<dt>紫外線指數</dt><dd>'+rec.uv+(rec.uv>=6?"（強）":rec.uv>=3?"（中）":"（弱）")+'</dd>':"")
+    +'</dl></div>';
+}
+function renderDays(){
+  var c=DATA[state.city], days=c.days.slice(1);
+  var lo=Math.min.apply(null,days.map(function(d){return d.night.temp;}));
+  var hi=Math.max.apply(null,days.map(function(d){return d.day.temp;}));
+  document.getElementById("fcTitle").textContent=c.name+"未來 10 天";
+  document.getElementById("days").innerHTML=days.map(function(d,i){
+    var left=(d.night.temp-lo)/(hi-lo)*100, width=(d.day.temp-d.night.temp)/(hi-lo)*100;
+    var rain=Math.max(d.day.rain,d.night.rain);
+    var label=(i===0?"明天":i===1?"後天":"週"+WD[d.wd]);
+    var badge=(d.mon===1&&d.dnum===1)?'<span class="badge">元旦</span>':"";
+    return '<div class="day'+(state.open===i?" open":"")+'">'
+      +'<button class="day-btn" data-day="'+i+'" aria-expanded="'+(state.open===i)+'">'
+      +'<span class="d-when">'+label+badge+'<small>'+d.mon+'/'+d.dnum+'（'+WD[d.wd]+'）</small></span>'
+      +'<span class="d-icon">'+icon(d.day.cond,false)+'</span>'
+      +'<span class="d-cond">'+d.day.cond+'</span>'
+      +'<span class="d-rain">雨 '+rain+'%<span class="bar"><i style="width:'+rain+'%"></i></span></span>'
+      +'<span class="d-range"><span class="lo">'+deg(d.night.temp)+'</span>'
+      +'<span class="track"><i style="left:'+left+'%;width:'+width+'%"></i></span>'
+      +'<span>'+deg(d.day.temp)+'</span></span>'
+      +'<span class="chev" aria-hidden="true">▾</span></button>'
+      +'<div class="d-detail">'+half("白天",d.day,true)+half("夜晚",d.night,false)+'</div></div>';
+  }).join("");
+}
+function render(){ renderCities(); renderHero(); renderDays(); }
+document.getElementById("cities").addEventListener("click",function(e){
+  var b=e.target.closest("[data-city]"); if(!b) return;
+  state.city=b.getAttribute("data-city"); state.open=-1; render();
+});
+document.getElementById("days").addEventListener("click",function(e){
+  var b=e.target.closest("[data-day]"); if(!b) return;
+  var i=+b.getAttribute("data-day");
+  state.open=(state.open===i?-1:i); renderDays();
+});
+function setUnit(u){
+  state.unit=u;
+  document.getElementById("uC").setAttribute("aria-pressed",u==="C");
+  document.getElementById("uF").setAttribute("aria-pressed",u==="F");
+  render();
+}
+document.getElementById("uC").addEventListener("click",function(){setUnit("C");});
+document.getElementById("uF").addEventListener("click",function(){setUnit("F");});
+render();
+</script>
+</body>
+</html>
